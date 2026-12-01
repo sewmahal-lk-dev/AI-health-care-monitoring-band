@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Health Monitor Pro</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    
+    <style>
+        :root {
+            --neon-green: #00ff88;
+            --neon-blue: #00d4ff;
+            --dark-bg: #0a0b10;
+            --card-bg: rgba(255, 255, 255, 0.05);
+        }
+
+        body {
+            background-color: var(--dark-bg);
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Background Glow Animation */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at 50% 50%, #1a2a6c, #b21f1f, #fdbb2d);
+            opacity: 0.15;
+            z-index: -1;
+            animation: moveBg 10s infinite alternate;
+        }
+
+        @keyframes moveBg {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.1); }
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            margin-bottom: 40px;
+            background: linear-gradient(to right, var(--neon-green), var(--neon-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 10px rgba(0, 255, 136, 0.5));
+        }
+
+        .container {
+            display: flex;
+            gap: 25px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 30px;
+            padding: 45px 30px;
+            width: 250px;
+            text-align: center;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
+            animation: float 5s ease-in-out infinite;
+            transition: 0.3s;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .card:hover {
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 25px rgba(0, 212, 255, 0.4);
+        }
+
+        .icon { font-size: 55px; margin-bottom: 20px; }
+        .label { font-size: 13px; text-transform: uppercase; color: #ccc; letter-spacing: 2px; }
+        .value { font-size: 65px; font-weight: 800; margin: 15px 0; font-family: 'Courier New', Courier, monospace; }
+
+        #bpm-val { color: #ff3e3e; text-shadow: 0 0 20px rgba(255, 62, 62, 0.6); }
+        #temp-val { color: var(--neon-blue); text-shadow: 0 0 20px rgba(0, 212, 255, 0.6); }
+
+        .status-bar {
+            margin-top: 40px;
+            font-size: 11px;
+            color: var(--neon-green);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(0,0,0,0.3);
+            padding: 8px 20px;
+            border-radius: 20px;
+        }
+
+        .pulse-dot {
+            width: 8px; height: 8px;
+            background: var(--neon-green);
+            border-radius: 50%;
+            animation: pulse 1.2s infinite;
+        }
+
+        @keyframes pulse { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(2.5); opacity: 0; } }
+    </style>
+</head>
+<body>
+
+    <h1>AI Health Monitor</h1>
+
+    <div class="container">
+        <div class="card" style="animation-delay: 0s;">
+            <div class="icon">❤️</div>
+            <div class="label">Pulse Rate</div>
+            <div class="value" id="bpm-val">--</div>
+            <div class="label">BPM</div>
+        </div>
+
+        <div class="card" style="animation-delay: 1.5s;">
+            <div class="icon">🌡️</div>
+            <div class="label">Body Temp</div>
+            <div class="value" id="temp-val">--</div>
+            <div class="label">Celsius</div>
+        </div>
+    </div>
+
+    <div class="status-bar">
+        <div class="pulse-dot"></div>
+        SYSTEM ONLINE | FIREBASE REALTIME CONNECTED
+    </div>
+
+    <script>
+        // ඔයා එවපු Screenshot එකේ තිබුණු විස්තර මෙන්න මේ විදිහට ගලපන්න ඕනේ
+        var firebaseConfig = {
+            apiKey: "AIzaSyDFG0wQPN6CoB4H24MYGSNoCFMqwETl91I",
+            authDomain: "aihealthmonitor-fce51.firebaseapp.com",
+            databaseURL: "https://aihealthmonitor-fce51-default-rtdb.firebaseio.com",
+            projectId: "aihealthmonitor-fce51",
+            storageBucket: "aihealthmonitor-fce51.firebasestorage.app",
+            messagingSenderId: "97505767018",
+            appId: "1:97505767018:web:9582692f9f9cf08544a413"
+        };
+
+        // Firebase Initialize කිරීම
+        firebase.initializeApp(firebaseConfig);
+        var database = firebase.database();
+
+        // ESP32 එකෙන් එවන දත්ත Realtime කියවීම
+        database.ref('HealthData').on('value', (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                // BPM අගය update කිරීම
+                document.getElementById('bpm-val').innerText = data.BPM || 0;
+                // Temp අගය දශම එකකට (e.g. 36.5) සකසා update කිරීම
+                document.getElementById('temp-val').innerText = data.Temp ? data.Temp.toFixed(1) : "0.0";
+            }
+        });
+    </script>
+</body>
+</html>
